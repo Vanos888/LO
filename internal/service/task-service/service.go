@@ -36,11 +36,13 @@ func (s *TaskService) CreateTask(ctx context.Context, status domain.TaskStatus) 
 }
 
 func (s *TaskService) GetTaskByID(ctx context.Context, taskID int) (domain.Task, error) {
+	resp := domain.Task{}
 	task, err := s.tRepo.GetTaskByID(ctx, taskID)
 	if err != nil {
 		return domain.Task{}, err
 	}
-	return task, nil
+	resp.ID = task.ID
+	return resp, nil
 }
 
 func (s *TaskService) GetAllTaskByStatus(ctx context.Context, status domain.TaskStatus) ([]domain.Task, error) {

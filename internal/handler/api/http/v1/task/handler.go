@@ -6,10 +6,9 @@ import (
 	"LO/pkb/router"
 	"context"
 	"encoding/json"
+	"io"
 	"log"
 	"net/http"
-	"path"
-	"strconv"
 )
 
 type ITaskService interface {
@@ -62,35 +61,35 @@ func (t *TaskApi) createTaskHandler(w http.ResponseWriter, r *http.Request) {
 	_ = apiCtx.WriteResponse(http.StatusOK, resp)
 }
 
-type GetTasksRequest struct {
-	Status domain.TaskStatus `json:"status" form:"status"` // form - для query-параметров
-}
-
-type GetTasksResponse struct {
-	Tasks []domain.Task `json:"tasks"`
-}
-
 func (t *TaskApi) getTasksHandler(w http.ResponseWriter, r *http.Request) {
-	var req GetTasksRequest
-	if err := r.ParseForm(); err != nil {
-		t.log.Printf("Failed to parse query: %v", err)
-		http.Error(w, "Bad request", http.StatusBadRequest)
+	if r.Method != http.MethodGet {
+		http.Error(w, "Only GET method is allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	statusStr := r.Form.Get("status")
-	if statusStr != "" {
-		status, err := strconv.Atoi(statusStr) // Конвертируем строку в число
-		if err != nil {
-			http.Error(w, "Invalid status", http.StatusBadRequest)
-			return
-		}
-		req.Status = domain.TaskStatus(status)
+
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		http.Error(w, "Failed to read request body", http.StatusBadRequest)
+		return
+	}
+	defer r.Body.Close()
+
+	var request struct {
+		Status domain.TaskStatus `json:"status"`
+	}
+	if err := json.Unmarshal(body, &request); err != nil {
+		http.Error(w, "Invalid JSON format", http.StatusBadRequest)
+		return
 	}
 
-	tasks, err := t.TaskService.GetAllTaskByStatus(r.Context(), req.Status)
+	if request.Status == 0 {
+		http.Error(w, "Status is required", http.StatusBadRequest)
+		return
+	}
+
+	tasks, err := t.TaskService.GetAllTaskByStatus(r.Context(), request.Status)
 	if err != nil {
-		t.log.Printf("GetAllTaskByStatus failed: %v", err)
-		http.Error(w, "Internal error", http.StatusInternalServerError)
+		http.Error(w, "Task not found", http.StatusNotFound)
 		return
 	}
 
@@ -98,27 +97,38 @@ func (t *TaskApi) getTasksHandler(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(GetTasksResponse{Tasks: tasks})
 }
 
-type GetTaskByIDResponse struct {
-	Task domain.Task `json:"task"`
-}
-
 func (t *TaskApi) getTaskByIDHandler(w http.ResponseWriter, r *http.Request) {
-
-	taskIDStr := path.Base(r.URL.Path)
-
-	taskID, err := strconv.Atoi(taskIDStr)
-	if err != nil {
-		http.Error(w, "Invalid task ID", http.StatusBadRequest)
+	if r.Method != http.MethodGet {
+		http.Error(w, "Only GET method is allowed", http.StatusMethodNotAllowed)
 		return
 	}
 
-	task, err := t.TaskService.GetTaskByID(r.Context(), taskID)
+	body, err := io.ReadAll(r.Body)
 	if err != nil {
-		t.log.Printf("GetTaskByID failed: %v", err)
+		http.Error(w, "Failed to read request body", http.StatusBadRequest)
+		return
+	}
+	defer r.Body.Close()
+
+	var request struct {
+		ID int `json:"id"`
+	}
+	if err := json.Unmarshal(body, &request); err != nil {
+		http.Error(w, "Invalid JSON format", http.StatusBadRequest)
+		return
+	}
+
+	if request.ID == 0 {
+		http.Error(w, "ID is required", http.StatusBadRequest)
+		return
+	}
+
+	task, err := t.TaskService.GetTaskByID(r.Context(), request.ID)
+	if err != nil {
 		http.Error(w, "Task not found", http.StatusNotFound)
 		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(GetTaskByIDResponse{Task: task})
+	json.NewEncoder(w).Encode(GetTaskByIdResponse{Task: task})
 }

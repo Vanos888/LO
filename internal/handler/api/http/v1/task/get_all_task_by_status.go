@@ -6,27 +6,27 @@ import (
 	"errors"
 )
 
-type GetAllTaskByStatusRequest struct {
+type GetTasksRequest struct {
 	Status domain.TaskStatus `json:"status"`
 }
 
-func (req GetAllTaskByStatusRequest) Validate(_ *api.Context) error {
+func (req GetTasksRequest) Validate(_ *api.Context) error {
 	if req.Status == 0 {
 		return errors.New("invalid status")
 	}
 	return nil
 }
 
-type GetAllTaskByStatusResponse struct {
+type GetTasksResponse struct {
 	Tasks []domain.Task `json:"tasks"`
 }
 
-func (t *TaskApi) GetAllTaskByStatus(ctx *api.Context, req *GetAllTaskByStatusRequest) (*GetAllTaskByStatusResponse, error) {
+func (t *TaskApi) GetAllTaskByStatus(ctx *api.Context, req *GetTasksRequest) (*GetTasksResponse, error) {
 	tasks, err := t.TaskService.GetAllTaskByStatus(ctx, req.Status)
 	if err != nil {
 		return nil, err
 	}
-	resp := &GetAllTaskByStatusResponse{}
+	resp := &GetTasksResponse{}
 
 	for _, task := range tasks {
 		resp.Tasks = append(resp.Tasks, domain.Task{

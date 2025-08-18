@@ -34,7 +34,6 @@ func main() {
 	}
 
 	serverErr := make(chan error, 1)
-
 	go func() {
 		logger.Printf("Сервер запущен %s", server.Addr)
 		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
